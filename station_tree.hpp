@@ -13,10 +13,10 @@ public:
     Station& operator=(Station&& other) noexcept = default;
     ~Station();
 
-    [[nodiscard]] const std::string& name() const noexcept;
-    [[nodiscard]] const std::string& line() const noexcept;
-    [[nodiscard]] std::size_t flow() const noexcept;
-    [[nodiscard]] static std::size_t live_count() noexcept;
+    const std::string& name() const noexcept;
+    const std::string& line() const noexcept;
+    std::size_t flow() const noexcept;
+    static std::size_t live_count() noexcept;
 
     friend bool operator<(const Station& lhs, const Station& rhs) noexcept;
     friend bool operator==(const Station& lhs, const Station& rhs) noexcept;
@@ -31,13 +31,13 @@ private:
 class SelectionCriterion {
 public:
     virtual ~SelectionCriterion() = default;
-    [[nodiscard]] virtual bool matches(const Station& station) const = 0;
+    virtual bool matches(const Station& station) const = 0;
 };
 
 class LineSelector final : public SelectionCriterion {
 public:
     explicit LineSelector(std::string line);
-    [[nodiscard]] bool matches(const Station& station) const override;
+    bool matches(const Station& station) const override;
 
 private:
     std::string line_;
@@ -45,7 +45,7 @@ private:
 
 class AllStationsSelector final : public SelectionCriterion {
 public:
-    [[nodiscard]] bool matches(const Station& station) const override;
+    bool matches(const Station& station) const override;
 };
 
 class Selection {
@@ -60,15 +60,13 @@ public:
     ~Selection() = default;
 
     void append(WeakStation station);
-    [[nodiscard]] std::size_t size() const noexcept;
-    [[nodiscard]] std::size_t capacity() const noexcept;
-    [[nodiscard]] bool empty() const noexcept;
-    [[nodiscard]] const WeakStation& operator[](std::size_t index) const;
-    [[nodiscard]] std::shared_ptr<Station> lock(std::size_t index) const;
+    std::size_t size() const noexcept;
+    std::size_t capacity() const noexcept;
+    bool empty() const noexcept;
+    const WeakStation& operator[](std::size_t index) const;
 
 private:
     void grow();
-    void swap(Selection& other) noexcept;
 
     std::unique_ptr<WeakStation[]> items_;
     std::size_t size_ = 0;
@@ -84,15 +82,16 @@ public:
     StationTree& operator=(StationTree&& other) noexcept;
     ~StationTree();
 
-    [[nodiscard]] bool insert(const Station& station);
-    [[nodiscard]] std::weak_ptr<Station> find(const Station& key) const noexcept;
-    [[nodiscard]] bool remove(const Station& key) noexcept;
-    [[nodiscard]] std::size_t size() const noexcept;
-    [[nodiscard]] std::size_t height() const noexcept;
-    [[nodiscard]] Selection select(const SelectionCriterion& criterion) const;
+    bool insert(const Station& station);
+    std::weak_ptr<Station> find(const Station& key) const noexcept;
+    bool remove(const Station& key) noexcept;
+    std::size_t size() const noexcept;
+    std::size_t height() const noexcept;
+    Selection select(const SelectionCriterion& criterion) const;
 
 private:
     struct Node;
+    std::unique_ptr<Node>& position(const Station& key) noexcept;
     std::unique_ptr<Node> root_;
     std::size_t size_ = 0;
 };

@@ -77,8 +77,7 @@ Selection::Selection(const Selection& other)
 
 Selection& Selection::operator=(const Selection& other) {
     if (this != &other) {
-        Selection copy(other);
-        swap(copy);
+        *this = Selection(other);
     }
     return *this;
 }
@@ -123,10 +122,6 @@ const Selection::WeakStation& Selection::operator[](std::size_t index) const {
     return items_[index];
 }
 
-std::shared_ptr<Station> Selection::lock(std::size_t index) const {
-    return (*this)[index].lock();
-}
-
 void Selection::grow() {
     const std::size_t new_capacity = capacity_ == 0 ? 1 : capacity_ * 2;
     auto new_items = std::make_unique<WeakStation[]>(new_capacity);
@@ -135,12 +130,6 @@ void Selection::grow() {
     }
     items_ = std::move(new_items);
     capacity_ = new_capacity;
-}
-
-void Selection::swap(Selection& other) noexcept {
-    items_.swap(other.items_);
-    std::swap(size_, other.size_);
-    std::swap(capacity_, other.capacity_);
 }
 
 struct StationTree::Node {
@@ -185,18 +174,22 @@ StationTree& StationTree::operator=(StationTree&& other) noexcept {
 
 StationTree::~StationTree() = default;
 
-bool StationTree::insert(const Station& station) {
-    auto* current = &root_;
-    while (*current) {
-        if (station == *(*current)->record) {
-            return false;
-        }
-        current = station < *(*current)->record
-                      ? &((*current)->left)
-                      : &((*current)->right);
+// Возвращаем ссылку на владельца узла или на свободное место для вставки.
+std::unique_ptr<StationTree::Node>& StationTree::position(const Station& key) noexcept {
+    auto* slot = &root_;
+    while (*slot) {
+        auto& node = **slot;
+        if (key == *node.record) break;
+        slot = key < *node.record ? &node.left : &node.right;
     }
+    return *slot;
+}
 
-    *current = std::make_unique<Node>(std::make_shared<Station>(station));
+bool StationTree::insert(const Station& station) {
+    auto& slot = position(station);
+    if (slot) return false;
+
+    slot = std::make_unique<Node>(std::make_shared<Station>(station));
     ++size_;
     return true;
 }
@@ -215,20 +208,17 @@ std::weak_ptr<Station> StationTree::find(const Station& key) const noexcept {
 }
 
 bool StationTree::remove(const Station& key) noexcept {
-    auto* current = &root_;
-    while (*current && !(key == *(*current)->record)) {
-        current = key < *(*current)->record ? &(*current)->left : &(*current)->right;
-    }
-    if (!*current) {
+    auto& current = position(key);
+    if (!current) {
         return false;
     }
 
     // Сначала забираем узел: его дети остаются живы при переносе владения.
-    auto removed = std::move(*current);
+    auto removed = std::move(current);
     if (!removed->left) {
-        *current = std::move(removed->right);
+        current = std::move(removed->right);
     } else if (!removed->right) {
-        *current = std::move(removed->left);
+        current = std::move(removed->left);
     } else {
         auto* successor = &removed->right;
         while ((*successor)->left) {
@@ -237,7 +227,7 @@ bool StationTree::remove(const Station& key) noexcept {
         auto next = std::move(*successor);
         removed->record = std::move(next->record);
         *successor = std::move(next->right);
-        *current = std::move(removed);
+        current = std::move(removed);
     }
     --size_;
     return true;
